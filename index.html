@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WCCA Case Monitor — Demo</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --text: #18181b;
+      --text-muted: #71717a;
+      --text-subtle: #a1a1aa;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --accent: #0f172a;
+      --accent-hover: #1e293b;
+      --success-bg: #f0fdf4;
+      --success-text: #15803d;
+      --warn-bg: #fef3c7;
+      --warn-border: #fcd34d;
+      --warn-text: #78350f;
+      --info-bg: #eff6ff;
+      --info-text: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 15px;
+    }
+    .container { max-width: 920px; margin: 0 auto; padding: 48px 24px 80px; }
+
+    header { margin-bottom: 28px; }
+    h1 { margin: 0 0 6px; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+    .subtitle { color: var(--text-muted); margin: 0; font-size: 15px; }
+
+    .demo-banner {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    select, input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.1s, box-shadow 0.1s;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.1s, opacity 0.1s;
+    }
+    button.primary { background: var(--accent); color: white; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .button-row { display: flex; gap: 10px; margin-top: 18px; align-items: center; flex-wrap: wrap; }
+
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .results-meta { font-size: 13px; color: var(--text-muted); }
+
+    .table-wrapper { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th {
+      font-weight: 500;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border-strong);
+      background: #fafafa;
+    }
+    td.casenum { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+    td.muted { color: var(--text-muted); }
+
+    .empty {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-subtle);
+      font-size: 14px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--info-bg);
+      color: var(--info-text);
+    }
+    .pill.success { background: var(--success-bg); color: var(--success-text); }
+
+    .download-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .download-info { font-size: 13px; color: var(--text-muted); }
+
+    .spinner {
+      display: inline-block;
+      width: 13px; height: 13px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: -2px;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      font-size: 12px;
+      color: var(--text-subtle);
+    }
+    footer a { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>WCCA Case Monitor</h1>
+      <p class="subtitle">Search Wisconsin Circuit Court Access for new case filings</p>
+    </header>
+
+    <div class="demo-banner">
+      <strong>Demo mode</strong> — sample data captured 05-01-2026. Walworth (Civil) and Kenosha (Probate) return data; other counties return zero results in this preview.
+    </div>
+
+    <div class="card">
+      <div class="form-grid">
+        <div>
+          <label for="county">County</label>
+          <select id="county"></select>
+        </div>
+        <div>
+          <label for="caseType">Case type</label>
+          <select id="caseType">
+            <option value="CV">Civil (CV)</option>
+            <option value="PR">Probate (PR)</option>
+            <option value="FA">Family (FA)</option>
+            <option value="SC">Small Claims (SC)</option>
+            <option value="CF">Felony (CF)</option>
+          </select>
+        </div>
+        <div>
+          <label for="dateFrom">Filing date from</label>
+          <input type="date" id="dateFrom" value="2026-05-01">
+        </div>
+        <div>
+          <label for="dateTo">Filing date to</label>
+          <input type="date" id="dateTo" value="2026-05-01">
+        </div>
+      </div>
+      <div class="button-row">
+        <button class="primary" id="searchBtn">Run search</button>
+        <span id="hint" style="font-size:13px;color:var(--text-muted);">Try Walworth + Civil, or Kenosha + Probate.</span>
+      </div>
+    </div>
+
+    <div id="results"></div>
+
+    <footer>
+      Data source: <a href="https://wcca.wicourts.gov" target="_blank" rel="noopener">wcca.wicourts.gov</a> &middot; Demo build
+    </footer>
+  </div>
+
+  <script>
+    const COUNTIES = [
+      'Adams','Ashland','Barron','Bayfield','Brown','Buffalo','Burnett','Calumet','Chippewa','Clark',
+      'Columbia','Crawford','Dane','Dodge','Door','Douglas','Dunn','Eau Claire','Florence','Fond du Lac',
+      'Forest','Grant','Green','Green Lake','Iowa','Iron','Jackson','Jefferson','Juneau','Kenosha',
+      'Kewaunee','La Crosse','Lafayette','Langlade','Lincoln','Manitowoc','Marathon','Marinette','Marquette','Menominee',
+      'Milwaukee','Monroe','Oconto','Oneida','Outagamie','Ozaukee','Pepin','Pierce','Polk','Portage',
+      'Price','Racine','Richland','Rock','Rusk','Sauk','Sawyer','Shawano','Sheboygan','St. Croix',
+      'Taylor','Trempealeau','Vernon','Vilas','Walworth','Washburn','Washington','Waukesha','Waupaca','Waushara',
+      'Winnebago','Wood'
+    ];
+
+    const SAMPLE = {
+      'Walworth-CV': [
+        {
+          casenum: '2026CV000321', filingdate: '05-01-2026', county: 'Walworth',
+          caption: 'In Re: the Name Change of Elizabeth L Bona',
+          decedent: { name: 'Bona, Elizabeth L', address: '464 Fox Ln', city: 'Walworth', state: 'WI', zip: '53184', country: '', attorney: '' },
+          parties: [
+            { relationship: 'Petitioner', name: 'Bona, Elizabeth L', address: '464 Fox Ln', city: 'Walworth', state: 'WI', zip: '53184', country: '', attorney: '' }
+          ]
+        },
+        {
+          casenum: '2026CV000320', filingdate: '05-01-2026', county: 'Walworth',
+          caption: 'Summit Credit Union vs. Isabel Jene Skilling et al',
+          decedent: { name: 'Summit Credit Union', address: '1709 Landmark Drive', city: 'Cottage Grove', state: 'WI', zip: '53527', country: 'US', attorney: 'Bates, Justin James; Kerr, Krysta L' },
+          parties: [
+            { relationship: 'Plaintiff', name: 'Summit Credit Union', address: '1709 Landmark Drive', city: 'Cottage Grove', state: 'WI', zip: '53527', country: 'US', attorney: 'Bates, Justin James; Kerr, Krysta L' },
+            { relationship: 'Defendant', name: 'Skilling, Isabel Jene', address: '503 Delavan Drive', city: 'Delavan', state: 'WI', zip: '53115', country: 'US', attorney: '' },
+            { relationship: 'Defendant', name: 'Unknown Defendant, XYZ', address: '', city: '', state: '', zip: '', country: '', attorney: '' }
+          ]
+        }
+      ],
+      'Kenosha-PR': [
+        {
+          casenum: '2026PR000123', filingdate: '05-01-2026', county: 'Kenosha',
+          caption: 'In the Matter of the Estate of John A. Smith',
+          decedent: { name: 'Smith, John A', address: '1842 Sheridan Rd', city: 'Kenosha', state: 'WI', zip: '53140', country: 'US', attorney: 'Henderson, Mark D' },
+          parties: [
+            { relationship: 'Petitioner', name: 'Smith, Jane M', address: '1842 Sheridan Rd', city: 'Kenosha', state: 'WI', zip: '53140', country: 'US', attorney: 'Henderson, Mark D' },
+            { relationship: 'Heir',       name: 'Smith, Thomas R', address: '512 Maple St', city: 'Racine', state: 'WI', zip: '53403', country: 'US', attorney: '' },
+            { relationship: 'Heir',       name: 'Smith, Lisa K',   address: '78 Elm Ave',   city: 'Madison', state: 'WI', zip: '53703', country: 'US', attorney: '' }
+          ]
+        }
+      ]
+    };
+
+    const COLUMNS = [
+      'casenum','filingdate','county',
+      'decedent_name','decedent_address','decedent_city','decedent_state','decedent_zip','decedent_country','decedent_attorney',
+      'party_relationship','party_name','party_address','party_city','party_state','party_zip','party_country','party_attorney'
+    ];
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(v) {
+      if (v == null) return '';
+      return String(v).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    function populateCounties() {
+      const sel = $('county');
+      for (const c of COUNTIES) {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        if (c === 'Walworth') opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function casesToRows(cases) {
+      const rows = [];
+      for (const c of cases) {
+        for (const p of c.parties) {
+          rows.push({
+            casenum: c.casenum, filingdate: c.filingdate, county: c.county,
+            decedent_name: c.decedent.name, decedent_address: c.decedent.address,
+            decedent_city: c.decedent.city, decedent_state: c.decedent.state,
+            decedent_zip: c.decedent.zip, decedent_country: c.decedent.country,
+            decedent_attorney: c.decedent.attorney,
+            party_relationship: p.relationship, party_name: p.name,
+            party_address: p.address, party_city: p.city, party_state: p.state,
+            party_zip: p.zip, party_country: p.country, party_attorney: p.attorney
+          });
+        }
+      }
+      return rows;
+    }
+
+    function csvEscape(v) {
+      if (v == null) return '';
+      const s = String(v);
+      if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
+
+    function rowsToCsv(rows) {
+      const head = COLUMNS.join(',');
+      const body = rows.map((r) => COLUMNS.map((c) => csvEscape(r[c])).join(',')).join('\n');
+      return head + '\n' + body + '\n';
+    }
+
+    function downloadCsv(filename, text) {
+      const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function clearResults() {
+      $('results').textContent = '';
+    }
+
+    function renderEmpty(msg) {
+      clearResults();
+      const card = document.createElement('div'); card.className = 'card';
+      const empty = document.createElement('div'); empty.className = 'empty';
+      empty.textContent = msg;
+      card.appendChild(empty);
+      $('results').appendChild(card);
+    }
+
+    function renderResults(cases, query) {
+      clearResults();
+      const rows = casesToRows(cases);
+      const filename = query.dateFrom + '_' + query.county.toLowerCase().replace(/\s+/g, '_') + '_' + query.caseType.toLowerCase() + '.csv';
+
+      const card = document.createElement('div'); card.className = 'card';
+
+      // Header
+      const header = document.createElement('div'); header.className = 'results-header';
+      const titleWrap = document.createElement('div');
+      const pill = document.createElement('span'); pill.className = 'pill success';
+      pill.textContent = 'Found ' + cases.length + ' ' + (cases.length === 1 ? 'case' : 'cases');
+      titleWrap.appendChild(pill);
+      const meta = document.createElement('div'); meta.className = 'results-meta';
+      meta.textContent = rows.length + ' party rows · ' + query.county + ' · ' + query.caseType;
+      header.appendChild(titleWrap);
+      header.appendChild(meta);
+      card.appendChild(header);
+
+      // Table
+      const wrap = document.createElement('div'); wrap.className = 'table-wrapper';
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      ['Case number', 'Filed', 'County', 'Lead party', 'Parties', 'Caption'].forEach((h) => {
+        const th = document.createElement('th'); th.textContent = h; headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      cases.forEach((c) => {
+        const tr = document.createElement('tr');
+        const cells = [
+          { text: c.casenum, cls: 'casenum' },
+          { text: c.filingdate },
+          { text: c.county },
+          { text: c.parties[0].name },
+          { html: c.parties.length + ' <span class="muted">(' + esc(c.parties.map((p) => p.relationship).join(', ')) + ')</span>' },
+          { text: c.caption }
+        ];
+        cells.forEach((cell) => {
+          const td = document.createElement('td');
+          if (cell.cls) td.className = cell.cls;
+          if (cell.html) td.innerHTML = cell.html;
+          else td.textContent = cell.text;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      card.appendChild(wrap);
+
+      // Download row
+      const dlRow = document.createElement('div'); dlRow.className = 'download-row';
+      const info = document.createElement('div'); info.className = 'download-info';
+      info.textContent = 'CSV matches client schema (18 columns, one row per party).';
+      const btn = document.createElement('button'); btn.className = 'primary';
+      btn.textContent = 'Download ' + filename;
+      btn.addEventListener('click', () => downloadCsv(filename, rowsToCsv(rows)));
+      dlRow.appendChild(info);
+      dlRow.appendChild(btn);
+      card.appendChild(dlRow);
+
+      $('results').appendChild(card);
+    }
+
+    function setSearching(on) {
+      const btn = $('searchBtn');
+      btn.disabled = on;
+      btn.textContent = '';
+      if (on) {
+        const sp = document.createElement('span'); sp.className = 'spinner';
+        btn.appendChild(sp);
+        btn.appendChild(document.createTextNode('Searching…'));
+      } else {
+        btn.textContent = 'Run search';
+      }
+    }
+
+    function runSearch() {
+      const query = {
+        county: $('county').value,
+        caseType: $('caseType').value,
+        dateFrom: $('dateFrom').value,
+        dateTo: $('dateTo').value
+      };
+      setSearching(true);
+      renderEmpty('Connecting to wcca.wicourts.gov…');
+
+      setTimeout(() => {
+        const key = query.county + '-' + query.caseType;
+        const cases = SAMPLE[key] || [];
+        if (cases.length === 0) {
+          renderEmpty('No cases found for ' + query.county + ' (' + query.caseType + ') on ' + query.dateFrom + '.');
+        } else {
+          renderResults(cases, query);
+        }
+        setSearching(false);
+      }, 1400);
+    }
+
+    populateCounties();
+    $('searchBtn').addEventListener('click', runSearch);
+  </script>
+</body>
+</html>
