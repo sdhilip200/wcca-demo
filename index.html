@@ -115,7 +115,8 @@
 
     .table-wrapper { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td.address-cell { white-space: normal; min-width: 180px; }
     th {
       font-weight: 500;
       font-size: 11px;
@@ -126,7 +127,18 @@
       background: #fafafa;
     }
     td.casenum { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
-    td.muted { color: var(--text-muted); }
+    td.muted, td.empty-val { color: var(--text-subtle); }
+    tr.case-start td { border-top: 2px solid var(--border-strong); }
+    tr.case-start:first-child td { border-top: none; }
+    td.relationship-pill { font-size: 12px; }
+    td.relationship-pill span {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 4px;
+      background: #f4f4f5;
+      color: var(--text);
+      font-weight: 500;
+    }
 
     .empty {
       text-align: center;
@@ -290,6 +302,32 @@
       })[ch]);
     }
 
+    // Parses an address into its parts. If the party already has split fields
+    // (current demo data), pass them through. If only a single-string address is
+    // available (live scrape from WCCA), split it on commas. WCCA format:
+    //   "464 Fox Ln, Walworth, WI 53184"
+    //   "1709 Landmark Drive, Cottage Grove, WI 53527 US"
+    function parseAddress(p) {
+      const out = { street: p.address || '', city: p.city || '', state: p.state || '', zip: p.zip || '', country: p.country || '' };
+      if (out.city && out.state) return out; // already split
+      if (!out.street) return out;
+      const parts = out.street.split(',').map((s) => s.trim()).filter(Boolean);
+      if (parts.length >= 3) {
+        out.street = parts[0];
+        out.city = parts[1];
+        const tail = parts.slice(2).join(' ').trim();
+        const m = tail.match(/^([A-Z]{2})\s+(\d{5}(?:-\d{4})?)(?:\s+([A-Z]{2,3}))?$/);
+        if (m) {
+          out.state = m[1];
+          out.zip = m[2];
+          out.country = m[3] || out.country;
+        } else {
+          out.state = tail;
+        }
+      }
+      return out;
+    }
+
     function populateCounties() {
       const sel = $('county');
       for (const c of COUNTIES) {
@@ -304,16 +342,18 @@
     function casesToRows(cases) {
       const rows = [];
       for (const c of cases) {
+        const d = parseAddress(c.decedent);
         for (const p of c.parties) {
+          const a = parseAddress(p);
           rows.push({
             casenum: c.casenum, filingdate: c.filingdate, county: c.county,
-            decedent_name: c.decedent.name, decedent_address: c.decedent.address,
-            decedent_city: c.decedent.city, decedent_state: c.decedent.state,
-            decedent_zip: c.decedent.zip, decedent_country: c.decedent.country,
+            decedent_name: c.decedent.name, decedent_address: d.street,
+            decedent_city: d.city, decedent_state: d.state,
+            decedent_zip: d.zip, decedent_country: d.country,
             decedent_attorney: c.decedent.attorney,
             party_relationship: p.relationship, party_name: p.name,
-            party_address: p.address, party_city: p.city, party_state: p.state,
-            party_zip: p.zip, party_country: p.country, party_attorney: p.attorney
+            party_address: a.street, party_city: a.city, party_state: a.state,
+            party_zip: a.zip, party_country: a.country, party_attorney: p.attorney
           });
         }
       }
@@ -377,12 +417,12 @@
       header.appendChild(meta);
       card.appendChild(header);
 
-      // Table
+      // Table — one row per party, matching CSV structure
       const wrap = document.createElement('div'); wrap.className = 'table-wrapper';
       const table = document.createElement('table');
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
-      ['Case number', 'Filed', 'County', 'Lead party', 'Parties', 'Caption'].forEach((h) => {
+      ['Case number', 'Filed', 'Relationship', 'Party name', 'Address', 'City', 'State', 'Zip', 'Attorney'].forEach((h) => {
         const th = document.createElement('th'); th.textContent = h; headRow.appendChild(th);
       });
       thead.appendChild(headRow);
@@ -390,23 +430,37 @@
 
       const tbody = document.createElement('tbody');
       cases.forEach((c) => {
-        const tr = document.createElement('tr');
-        const cells = [
-          { text: c.casenum, cls: 'casenum' },
-          { text: c.filingdate },
-          { text: c.county },
-          { text: c.parties[0].name },
-          { html: c.parties.length + ' <span class="muted">(' + esc(c.parties.map((p) => p.relationship).join(', ')) + ')</span>' },
-          { text: c.caption }
-        ];
-        cells.forEach((cell) => {
-          const td = document.createElement('td');
-          if (cell.cls) td.className = cell.cls;
-          if (cell.html) td.innerHTML = cell.html;
-          else td.textContent = cell.text;
-          tr.appendChild(td);
+        c.parties.forEach((p, idx) => {
+          const tr = document.createElement('tr');
+          if (idx === 0) tr.className = 'case-start';
+          const addr = parseAddress(p);
+          const cells = [
+            { text: c.casenum, cls: 'casenum' },
+            { text: c.filingdate },
+            { html: '<span>' + esc(p.relationship) + '</span>', cls: 'relationship-pill' },
+            { text: p.name },
+            { text: addr.street, cls: 'address-cell' + (addr.street ? '' : ' empty-val'), placeholder: '—' },
+            { text: addr.city, placeholder: '—' },
+            { text: addr.state, placeholder: '—' },
+            { text: addr.zip, placeholder: '—' },
+            { text: p.attorney, placeholder: '—', cls: p.attorney ? '' : 'empty-val' }
+          ];
+          cells.forEach((cell) => {
+            const td = document.createElement('td');
+            if (cell.cls) td.className = cell.cls;
+            const value = cell.text && String(cell.text).trim() ? cell.text : (cell.placeholder || '');
+            if (cell.html) {
+              td.innerHTML = cell.html;
+            } else if (value === cell.placeholder) {
+              td.textContent = value;
+              td.classList.add('empty-val');
+            } else {
+              td.textContent = value;
+            }
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
         });
-        tbody.appendChild(tr);
       });
       table.appendChild(tbody);
       wrap.appendChild(table);
